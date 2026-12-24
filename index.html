@@ -82,7 +82,7 @@ main{padding-top:0;padding-bottom:110px}
 #strip b{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;margin:4px auto;font-size:20px}
 #strip .on b{background:#40d0ff;color:#012}
 select{background:#3a3a3c;color:#fff;border:0;border-radius:18px;padding:9px 14px;font:inherit}
-.chart{width:100%;display:block}
+.chart{width:100%;display:block;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #lens{position:fixed;left:0;top:0;width:100vw;height:100lvh;z-index:0}
 .gl .card{background:none!important;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
 .dayrow{border-top:1px solid #ffffff2b;padding-bottom:10px}.dayrow .day{border:0}
@@ -406,20 +406,22 @@ for(const k in M){const o=document.createElement("option");o.value=k;o.textConte
 function chart(vals,fmt,nowH,zero){const v=vals.map(a=>a||0);let lo=Math.min(...v),hi=Math.max(...v);if(zero)lo=0,hi=zero;const pad=(hi-lo)*.2||1;if(!zero)lo-=pad,hi+=pad;
  const X=k=>k/23*300,Y=a=>170-(a-lo)/(hi-lo)*160,line=v.map((a,k)=>`${k?"L":"M"}${X(k)} ${Y(a)}`).join("");
  const top=v.indexOf(Math.max(...v)),low=v.indexOf(Math.min(...v));
- return `<svg class="chart" viewBox="-4 -8 350 205" font-size="11" fill="#999"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e90ff" stop-opacity=".75"/><stop offset="1" stop-color="#3a3aa0" stop-opacity=".35"/></linearGradient></defs>`+
+ return `<svg class="chart" data-v="${v}" data-lo="${lo}" data-hi="${hi}" viewBox="-4 -8 350 205" font-size="11" fill="#999"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e90ff" stop-opacity=".75"/><stop offset="1" stop-color="#3a3aa0" stop-opacity=".35"/></linearGradient></defs>`+
  [0,1,2,3,4].map(q=>{const a=lo+(hi-lo)*q/4;return `<path d="M0 ${Y(a)}H300" stroke="#fff2"/><text x="308" y="${Y(a)+4}">${fmt(a)}</text>`}).join("")+
  [0,6,12,18].map(k=>`<path d="M${X(k)} 0V180" stroke="#fff3" stroke-dasharray="3 3"/><text x="${X(k)+3}" y="190">${hl(k)}</text>`).join("")+
  `<path d="${line}L300 170L0 170Z" fill="url(#g)"/><path d="${line}" fill="none" stroke="#38a8ff" stroke-width="3.5" stroke-linejoin="round"/>`+
  (zero?"":`<text x="${X(top)}" y="${Y(v[top])-9}" text-anchor="middle">H</text><text x="${X(low)}" y="${Y(v[low])+17}" text-anchor="middle">L</text>`)+
- (nowH<0?"":`<rect x="0" y="0" width="${X(nowH)}" height="170" fill="#1c1c1e" opacity=".55"/><circle cx="${X(nowH)}" cy="${Y(v[nowH])}" r="5" fill="#fff" stroke="#000" stroke-width="2"/>`)+`</svg>`}
+ (nowH<0?"":`<rect x="0" y="0" width="${X(nowH)}" height="170" fill="#1c1c1e" opacity=".55"/><circle cx="${X(nowH)}" cy="${Y(v[nowH])}" r="5" fill="#fff" stroke="#000" stroke-width="2"/>`)+`<g class="cur"></g></svg>`}
 function detail(){const h=data.hourly,d=data.daily,k=sel+1,s=k*24,nh=sel?-1:+data.current.time.slice(11,13),[name,key,fmt]=M[metric];
  $("#metric").value=metric;$("#unit").value=unit;
  $("#strip").innerHTML=d.time.slice(1).map((t,n)=>`<button class="${n==sel?"on":""}" data-s="${n}">${"SMTWTFS"[new Date(t+"T12:00").getDay()]}<b>${+t.slice(8)}</b></button>`).join("");
  const use=metric=="temp"&&feels?"apparent_temperature":key,day=a=>h[a].slice(s,s+24),sum=a=>a.reduce((p,q)=>p+(q||0),0),t=day("temperature_2m"),ap=day("apparent_temperature"),n=nowIdx();
  const cur=sel?Math.max(...day(use).map(a=>a||0)):h[use][n];
  let out=`${scene(sel?d.weather_code[k]:data.current.weather_code,d.temperature_2m_min[k],0,!sel&&!data.current.is_day)}<div class="box" style="margin-top:10px">${say(k)}</div><div style="text-align:center;margin-top:10px">${new Date(d.time[k]+"T12:00").toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"})}</div>
- <div class="big" style="font-size:46px;margin-top:10px">${fmt(cur)} ${metric=="temp"?`<span style="display:inline-block;width:40px">${icon(kind(d.weather_code[k]))}</span>`:""}</div>
+ <div id="read"><div class="big" style="font-size:46px;margin-top:10px">${fmt(cur)} ${metric=="temp"?`<span style="display:inline-block;width:40px">${icon(kind(d.weather_code[k]))}</span>`:""}</div>
  <div style="opacity:.6">${metric=="temp"?`H:${D(d.temperature_2m_max[k])} L:${D(d.temperature_2m_min[k])}`:name+(sel?", highest of the day":" now")}</div>
+ </div>
+ <div style="display:flex;width:86%">${[0,2,4,6,8,10,12,14,16,18,20,22].map(q=>`<span style="flex:1;max-width:28px;margin-right:auto">${icon(kind(h.weather_code[s+q]),!h.is_day[s+q])}</span>`).join("")}</div>
  ${chart(day(use),fmt,nh,metric=="rain"?100:0)}`;
  if(metric=="temp"){out+=`<div class="seg" id="fl" style="width:100%"><button style="flex:1" class="${feels?"":"on"}">Actual</button><button style="flex:1" class="${feels?"on":""}">Feels Like</button></div>
   <h3>Chance of Precipitation</h3><div>${sel?"This day's":"Today's"} chance: ${d.precipitation_probability_max[k]||0}%</div>${chart(day("precipitation_probability"),v=>F(v)+"%",nh,100)}
@@ -430,6 +432,17 @@ function detail(){const h=data.hourly,d=data.daily,k=sel+1,s=k*24,nh=sel?-1:+dat
   out+=`<h3>Daily Comparison</h3><div class="box">The high is ${Math.abs(df)<1?"about the same as":df>0?"higher than":"lower than"} ${sel?"the day before":"yesterday"}.${bar(k)}${bar(k-1)}</div>
   <h3>About Feels Like</h3><div class="box">It is how warm or cold it seems to your skin. Humidity, sunlight and wind change it.</div>`}
  $("#body").innerHTML=out}
+/* ---------- drag along a graph to read any time ---------- */
+let scrub=null,rest="";
+function drag(e){const svg=scrub,r=svg.getBoundingClientRect(),v=svg.dataset.v.split(",").map(Number),lo=+svg.dataset.lo,hi=+svg.dataset.hi;
+ const q=clamp(((e.clientX-r.left)/r.width*350-4)/300*23,0,23),i=Math.floor(q),val=v[i]+((v[Math.min(23,i+1)]??v[i])-v[i])*(q-i),x=q/23*300,y=170-(val-lo)/(hi-lo)*160;
+ svg.querySelector(".cur").innerHTML=`<path d="M${x} -8V172" stroke="#fff" stroke-width="1.5"/><circle cx="${x}" cy="${y}" r="9" fill="#fff" stroke="#111" stroke-width="3"/>`;
+ const first=$("#body .chart"),mins=Math.round(q*60),at=Math.floor(mins/60),n=sel*24+24+Math.min(23,Math.round(q)),main=svg===first;
+ $("#read").innerHTML=`<div style="text-align:center;margin:8px 0"><div style="opacity:.6;font-size:20px">${at%12||12}:${String(mins%60).padStart(2,"0")} ${at<12?"AM":"PM"}</div><div class="top" style="justify-content:center;gap:8px;font-size:44px;font-weight:600"><span style="width:48px">${icon(kind(data.hourly.weather_code[n]),!data.hourly.is_day[n])}</span>${main?M[metric][2](val):Math.round(val)+"% chance"}</div></div>`}
+const endDrag=()=>{if(!scrub)return;scrub.querySelector(".cur").innerHTML="";scrub=null;const el=$("#read");if(el)el.innerHTML=rest};
+$("#body").addEventListener("pointerdown",e=>{const svg=e.target.closest(".chart");if(!svg)return;endDrag();scrub=svg;rest=$("#read").innerHTML;svg.setPointerCapture(e.pointerId);drag(e)});
+$("#body").addEventListener("pointermove",e=>{if(scrub)drag(e)});
+for(const t of["pointerup","pointercancel"])$("#body").addEventListener(t,endDrag);
 /* ---------- wind map ---------- */
 const wm=$("#windmap"),wx2=wm.getContext("2d");let grid=null,tiles=[],parts=[];wm.width=640;wm.height=480;
 const Z=6,merc=(la,lo)=>{const n=256*2**Z,s=Math.sin(la*rad);return[(lo+180)/360*n,(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*n]};
@@ -477,7 +490,7 @@ function soon(){const m=data.minutely_15,el=$("#nextrain");if(!m){el.style.displ
  let i=m.time.findIndex(t=>t>=data.current.time);if(i<0)i=0;const v=m.precipitation.slice(i,i+8),snow=data.current.temperature_2m<=33,word=snow?"snow":"rain",first=v.findIndex(a=>a>0),top=Math.max(.05,...v);
  el.style.display="";el.innerHTML=`<h2>Next 2 hours</h2><div>${first<0?"No rain or snow expected.":first==0?`It is ${word}ing now.`.replace("raining","raining"):`${word[0].toUpperCase()+word.slice(1)} starting in about ${first*15} minutes.`}</div>${first<0?"":`<div style="display:flex;gap:5px;align-items:flex-end;height:56px;margin-top:10px">${v.map(a=>`<i style="flex:1;border-radius:4px;background:#8fe3ff;height:${Math.max(4,a/top*100)}%"></i>`).join("")}</div><div class="sub top" style="display:flex;justify-content:space-between"><span>Now</span><span>1 hour</span><span>2 hours</span></div>`}`}
 /* ---------- new version notice ---------- */
-const VERSION=8;let newest=VERSION;
+const VERSION=9;let newest=VERSION;
 async function checkUpdate(){if(!location.protocol.startsWith("http"))return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;newest=(await r.json()).version;$("#update").hidden=!(newest>VERSION)}catch(e){}}
 $("#update").onclick=()=>location.replace(location.pathname+"?v="+newest);
 checkUpdate();setInterval(checkUpdate,3e5);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate()});
