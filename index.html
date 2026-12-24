@@ -95,7 +95,7 @@ select{background:#3a3a3c;color:#fff;border:0;border-radius:18px;padding:9px 14p
 <canvas id="sky"></canvas><canvas id="lens"></canvas>
 <div id="minibar"><span></span><div id="mini"></div></div>
 <main>
-<header><div id="myloc">MY LOCATION</div><h1 id="place">Rome, Indiana</h1>
+<header><div id="myloc">MY LOCATION</div><h1 id="place">Chicago</h1>
 <div id="big"><div id="temp">--</div><div id="cond">Loading</div><div id="hilo"></div><div id="note"></div></div></header>
 <div id="alerts"></div>
 <section class="glass card"><h2 id="summary">Hourly forecast</h2><div class="seg" id="mode"><button class="on">Sky</button><button>Rain</button><button>Wind</button></div><div id="hours" class="tap"></div></section>
@@ -114,8 +114,9 @@ select{background:#3a3a3c;color:#fff;border:0;border-radius:18px;padding:9px 14p
 <h3>Options</h3><div class="box top"><span>Temperature</span><select id="unit"><option value="C">Celsius</option><option value="F">Fahrenheit</option></select></div></div></div>
 <script>
 const $=s=>document.querySelector(s),R=Math.random,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-let spot={name:"Rome, Indiana",lat:37.92,lon:-86.53},data=null,demo=null,live={type:"clear",night:false,dusk:false,cover:10,wind:6};
-try{spot=JSON.parse(localStorage.getItem("wx-spot"))||spot}catch(e){}
+const CHI={name:"Chicago",lat:41.878,lon:-87.63,pop:2700000};
+let spot=CHI,data=null,demo=null,live={type:"clear",night:false,dusk:false,cover:10,wind:6};
+try{const s=JSON.parse(localStorage.getItem("wx-spot"));if(s&&(s.mine||localStorage.getItem("wx-picked")=="1"))spot=s}catch(e){}
 const kind=c=>c>=95?"storm":(c>=71&&c<=77)||c==85||c==86?"snow":(c>=51&&c<=67)||(c>=80&&c<=82)?"rain":c==45||c==48?"fog":c==3?"cloudy":c==2?"partly":"clear";
 const words={0:"Clear",1:"Mostly Clear",2:"Partly Cloudy",3:"Cloudy",45:"Fog",48:"Freezing Fog",51:"Light Drizzle",53:"Drizzle",55:"Heavy Drizzle",56:"Freezing Drizzle",57:"Freezing Drizzle",61:"Light Rain",63:"Rain",65:"Heavy Rain",66:"Freezing Rain",67:"Freezing Rain",71:"Light Snow",73:"Snow",75:"Heavy Snow",77:"Snow Grains",80:"Showers",81:"Showers",82:"Heavy Showers",85:"Snow Showers",86:"Heavy Snow Showers",95:"Thunderstorms",96:"Storms with Hail",99:"Storms with Hail"};
 function icon(t,night){
@@ -227,7 +228,9 @@ if(gl){
 }
 /* ---------- little picture of each day ---------- */
 let sceneId=0;
-function scene(code,low,rainp){const t=kind(code),id="sc"+(++sceneId),snow=t=="snow",gray=["cloudy","rain","fog"].includes(t);
+function land(){if(spot.pop>=100000)return"city";if(data&&data.elevation>1800)return"mountain";return spot.pop>=2500?"town":"farm"}
+async function popOf(s){try{const j=await get("https://geocoding-api.open-meteo.com/v1/search?count=10&name="+encodeURIComponent(s.name));const r=(j.results||[]).find(r=>Math.abs(r.latitude-s.lat)<.4&&Math.abs(r.longitude-s.lon)<.4);return r&&r.population||0}catch(e){return 0}}
+function scene(code,low,rainp){const where=land();const t=kind(code),id="sc"+(++sceneId),snow=t=="snow",gray=["cloudy","rain","fog"].includes(t);
  const sky=t=="storm"?["#1b2033","#4c5573"]:snow?["#8798b3","#d5deea"]:gray?["#64758c","#aab6c4"]:["#2f7fd8","#bfe2fb"];
  const cloud=(x,y,s,f)=>`<path transform="translate(${x} ${y}) scale(${s})" d="M8 22a8 8 0 0 1 1-16 12 12 0 0 1 22-1 9 9 0 0 1 2 17z" fill="${f}"/>`;
  const pine=(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})"><rect x="-2" y="-6" width="4" height="8" fill="#5a3b25"/><path d="M0-38 9-22H5l9 11H-14l9-11H-9z" fill="#1f5c3a"/>${snow?'<path d="M0-38 6-27l-6-2-6 2z" fill="#fff"/>':""}</g>`;
@@ -236,11 +239,23 @@ function scene(code,low,rainp){const t=kind(code),id="sc"+(++sceneId),snow=t=="s
  if(t=="clear"||t=="partly")s+='<circle cx="274" cy="20" r="17" fill="#fff3a0" opacity=".35"/><circle cx="274" cy="20" r="11" fill="#ffd84d"/>';
  if(t!="clear"){const f=t=="storm"?"#353c52":t=="partly"?"#fff":"#dfe5ec";s+=cloud(40,6,1,f)+cloud(228,12,1.1,f);if(t!="partly")s+=cloud(120,0,1.35,f)+cloud(0,14,.9,f)+cloud(276,2,1,f)}
  else s+=cloud(70,10,.5,"#ffffffcc");
- s+=`<path d="M0 62Q70 46 150 60T320 54V84H0z" fill="${snow?"#cfdbe8":low<=32?"#8b9a78":"#6aa35a"}"/><path d="M0 70Q100 60 200 72T320 68V84H0z" fill="${snow?"#f4f8fc":low<=32?"#a09a70":"#4f8a45"}"/>`;
- s+=pine(28,68,1)+pine(48,72,.75)+tree(96,70,1)+pine(292,70,1.05)+tree(256,66,.8);
+ const g1=snow?"#cfdbe8":low<=32?"#8b9a78":"#6aa35a",g2=snow?"#f4f8fc":low<=32?"#a09a70":"#4f8a45",cap=snow?"#fff":"#5b3a46";
  const lit=gray||snow||t=="storm"?"#ffd978":"#8fc8ee";
- s+=`<g transform="translate(160 36)"><path d="M24-2h7v14h-7z" fill="#7a4a3a"/><path d="M2 14h38v22H2z" fill="#c25a46"/><path d="M-3 16 21-3l24 19z" fill="${snow?"#fff":"#5b3a46"}"/><path d="M17 22h9v14h-9z" fill="#5a3b25"/><path d="M6 20h8v8H6zM29 20h8v8h-8z" fill="${lit}" stroke="#fff" stroke-width="1"/></g>`;
- if(low<=40||gray)s+='<g fill="#fff" opacity=".55"><circle cx="190" cy="31" r="3"/><circle cx="195" cy="24" r="4"/><circle cx="202" cy="17" r="5"/></g>';
+ const house=(x,y,k)=>`<g transform="translate(${x} ${y}) scale(${k})"><path d="M24-2h7v14h-7z" fill="#7a4a3a"/><path d="M2 14h38v22H2z" fill="#c25a46"/><path d="M-3 16 21-3l24 19z" fill="${cap}"/><path d="M17 22h9v14h-9z" fill="#5a3b25"/><path d="M6 20h8v8H6zM29 20h8v8h-8z" fill="${lit}" stroke="#fff" stroke-width="1"/></g>`;
+ if(where=="city"){
+  [[4,34,22],[28,22,26],[57,40,20],[80,28,18],[101,10,24],[128,36,22],[153,18,20],[176,30,28],[207,6,22],[232,26,24],[259,38,18],[280,20,22],[305,33,16]].forEach(([x,y,w],n)=>{
+   s+=`<rect x="${x}" y="${y}" width="${w}" height="${70-y}" fill="${["#3c4a66","#51607e","#2f3b55"][n%3]}"/>${snow?`<rect x="${x}" y="${y}" width="${w}" height="3" fill="#fff"/>`:""}`;
+   for(let r=y+5;r<64;r+=7)for(let c=x+3;c<x+w-4;c+=6)s+=`<rect x="${c}" y="${r}" width="3" height="3.5" fill="${(c*7+r*3)%11<(gray||snow?7:3)?"#ffd978":"#b9d4ee"}" opacity=".85"/>`});
+  s+=`<path d="M106 10V0M116 10V2M218 6v-6" stroke="#2f3b55" stroke-width="1.6"/><rect y="68" width="320" height="16" fill="${gray||snow?"#5b7088":"#2f78b0"}"/><path d="M14 74h30M96 79h40M190 73h34M260 80h30" stroke="#fff" opacity=".45" stroke-width="1.4"/>`+(snow?'<rect y="66" width="320" height="4" fill="#f4f8fc"/>':"")
+ }else{
+  if(where=="mountain")s+=`<path d="M-10 66 52 16l34 28 44-38 52 46 34-26 60 44 26-20 30 16v20H-10z" fill="#5a6d8c"/><path d="M36 29 52 16l15 13-9-3-7 5-6-4zM110 23 130 6l20 18-11-4-8 6-9-5zM199 39l17-13 17 12-10-2-6 5-7-4z" fill="#fff"/>`;
+  s+=`<path d="M0 62Q70 46 150 60T320 54V84H0z" fill="${g1}"/><path d="M0 70Q100 60 200 72T320 68V84H0z" fill="${g2}"/>`;
+  if(where=="farm"){s+=`<g stroke="${snow?"#b9c8da":"#3f7036"}" stroke-width="1.6" opacity=".7" fill="none"><path d="M96 84 128 66M120 84 143 66M146 84 156 68M172 84 170 68"/></g>`;
+   s+=`<g transform="translate(196 30)"><rect x="50" y="4" width="17" height="38" fill="#c9ced6"/><path d="M50 5a8.5 8 0 0 1 17 0z" fill="${snow?"#fff":"#8b95a5"}"/><path d="M0 18h44v24H0z" fill="#b33a30"/><path d="M-3 19 6 4 22-4l16 8 9 15z" fill="${cap}"/><path d="M14 24h16v18H14z" fill="#7c241d" stroke="#fff" stroke-width="1.4"/><path d="m14 24 16 18m0-18L14 42" stroke="#fff" stroke-width="1.2"/><path d="M18 8h8v7h-8z" fill="${lit}" stroke="#fff"/></g>`;
+   s+=house(52,38,.8)+pine(24,70,.9)+tree(122,68,.8)+`<path d="M186 78h132M188 72v9M208 72v9M228 72v9M248 72v9M268 72v9M288 72v9M308 72v9" stroke="#d9c7a4" stroke-width="2"/>`}
+  else if(where=="town")s+=pine(26,70,1)+house(52,36,1)+tree(116,70,.9)+house(140,42,.85)+`<g transform="translate(206 12)"><path d="M0 30h22v32H0z" fill="#e8e4da"/><path d="M-3 31 11 16l14 15z" fill="${cap}"/><path d="M11 16V4M7 8h8" stroke="#5b3a46" stroke-width="2"/><path d="M7 46h8v16H7z" fill="#5a3b25"/><circle cx="11" cy="38" r="3.5" fill="${lit}"/></g>`+house(248,38,.95)+tree(308,70,.9);
+  else s+=pine(22,72,1.1)+pine(44,76,.8)+pine(92,70,.9)+house(140,40,.95)+pine(232,72,1)+pine(254,76,.75)+pine(296,70,1.15);
+ }
  if(t=="rain"||t=="storm"){s+='<g class="fall" stroke="#d5ecff" stroke-width="1.3" opacity=".8">';for(let i=0;i<46;i++)s+=`<path d="M${(i*71)%330} ${(i*37)%80}l-3 9"/>`;s+="</g>"}
  if(snow){s+='<g class="drift" fill="#fff">';for(let i=0;i<50;i++)s+=`<circle cx="${(i*67)%320}" cy="${(i*31)%90-6}" r="${1+i%3*.6}"/>`;s+="</g>"}
  if(t=="storm")s+='<path class="zap" d="m214 16-14 22h9l-7 20 22-28h-10l8-14z" fill="#fff6b0"/>';
@@ -379,12 +394,12 @@ function dots(){$("#dots").textContent="";places.forEach(p=>{const b=document.cr
 function go(s){if(s.mine)places=places.filter(p=>!p.mine);if(!places.some(p=>same(p,s)))places=[...places,s].slice(-7);spot=s;try{localStorage.setItem("wx-picked",s.mine?"0":"1")}catch(e){}save();$("#results").textContent="";$("#q").value="";$("#q").blur();document.querySelectorAll(".sheet").forEach(e=>e.classList.remove("open"));scrollTo(0,0);load()}
 let typing;$("#q").oninput=e=>{clearTimeout(typing);const q=e.target.value.trim();if(q.length<2){$("#results").textContent="";return}
  typing=setTimeout(async()=>{try{const j=await get("https://geocoding-api.open-meteo.com/v1/search?count=6&name="+encodeURIComponent(q.split(",")[0]));if($("#q").value.trim()!=q)return;$("#results").textContent="";
-  for(const r of j.results||[]){const b=document.createElement("button");b.className="box";b.style.cssText="display:block;width:100%;text-align:left;margin-top:6px";b.textContent=[r.name,r.admin1,r.country_code].filter(Boolean).join(", ");b.onclick=()=>go({name:r.name,lat:r.latitude,lon:r.longitude});$("#results").append(b)}
+  for(const r of j.results||[]){const b=document.createElement("button");b.className="box";b.style.cssText="display:block;width:100%;text-align:left;margin-top:6px";b.textContent=[r.name,r.admin1,r.country_code].filter(Boolean).join(", ");b.onclick=()=>go({name:r.name,lat:r.latitude,lon:r.longitude,pop:r.population||0});$("#results").append(b)}
   if(!j.results)$("#results").textContent="No towns found"}catch(err){$("#results").textContent="Search is not reachable right now"}},350)};
 async function locate(asked){const no=()=>{if(asked)$("#results").textContent="Location is off. Turn it on for this page, or search for your town.";if(spot.mine||!chose())$("#note").textContent="Location is off, showing "+spot.name};
  if(!navigator.geolocation)return no();
  navigator.geolocation.getCurrentPosition(async p=>{const s={mine:true,lat:+p.coords.latitude.toFixed(3),lon:+p.coords.longitude.toFixed(3),name:"Current Spot"};
-  try{const j=await get(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${s.lat}&longitude=${s.lon}&localityLanguage=en`);s.name=j.city||j.locality||s.name}catch(e){}
+  try{const j=await get(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${s.lat}&longitude=${s.lon}&localityLanguage=en`);s.name=j.city||j.locality||s.name}catch(e){}s.pop=await popOf(s);
   if(!asked&&!spot.mine&&chose())return;
   if(!asked&&spot.mine&&same(spot,s))return;
   if(asked)go(s);else{places=[s,...places.filter(q=>!q.mine&&!same(q,s))].slice(0,7);spot=s;save();load()}},no,{timeout:15000,maximumAge:3e5})}
