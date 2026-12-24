@@ -247,6 +247,13 @@ body.listing{overflow:hidden}body.listing #dock,body.listing #minibar{visibility
 .chart *{pointer-events:none}#read{min-height:112px;overflow:hidden}
 #strip[hidden]{display:none}
 #quip{font-size:15px;font-style:italic;opacity:.92;margin-top:6px;text-shadow:0 1px 4px #0007}
+#b3d{position:absolute;right:14px;top:calc(env(safe-area-inset-top) + 12px);width:46px;height:46px;border-radius:50%;font-size:16px;font-weight:700;z-index:2}#strollx{z-index:2}
+#cv3d{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none;z-index:1}#note3{position:absolute;z-index:2;left:20px;right:20px;bottom:calc(env(safe-area-inset-bottom) + 20px);padding:12px 16px;border-radius:22px;text-align:center;font-size:14px;pointer-events:none}#note3[hidden]{display:none}
+#photos{position:absolute;inset:0;overflow:hidden;z-index:1;pointer-events:none}#stroll.real #photos{pointer-events:auto;background:#000}
+#photos img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:fadeimg 1.6s ease both,panl 15s linear both}#photos img.rtl{animation-name:fadeimg,panr}
+@keyframes fadeimg{from{opacity:0}}@keyframes panl{from{object-position:0 50%}to{object-position:100% 50%}}@keyframes panr{from{object-position:100% 50%}to{object-position:0 50%}}
+#credit{position:absolute;right:10px;bottom:calc(env(safe-area-inset-bottom) + 6px);z-index:2;font-size:10px;color:#fff;opacity:.75;text-decoration:none;text-shadow:0 1px 3px #000}#credit[hidden]{display:none}
+#b3d{width:auto;min-width:46px;padding:0 10px}
 </style></head><body>
 <canvas id="sky"></canvas><canvas id="lens"></canvas>
 <button id="update" hidden>New version ready. Tap to update</button>
@@ -276,7 +283,7 @@ body.listing{overflow:hidden}body.listing #dock,body.listing #minibar{visibility
 <div class="mg" id="rlist" hidden><div class="rhead"><b>Your Locations</b><button class="mr" id="rlx" aria-label="Close list"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div id="rrows"></div></div></div>
 <div id="lv" hidden><div id="lvscroll"><div id="lvhead"><h1>Weather</h1><button class="lg" id="more" aria-label="Settings">&#8943;</button></div><div id="cards"></div></div>
 <div id="lvbar"><div id="results"></div><div class="bar"><div class="lg" id="search"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.5-4.5"/></svg><input id="q" placeholder="Search for a city or airport" autocomplete="off" enterkeyhint="search"></div><button class="lg" id="loc" aria-label="Use my location"><svg width="22" height="22" viewBox="0 0 20 20"><path d="M17 3 3 9l6 2 2 6z" fill="#fff"/></svg></button></div></div></div>
-<div id="stroll" hidden><canvas id="strollcv"></canvas><button class="lg" id="strollx" aria-label="Close">&times;</button><div class="lg" id="strollcap"></div></div>
+<div id="stroll" hidden><canvas id="strollcv"></canvas><button class="lg" id="strollx" aria-label="Close">&times;</button><button class="lg" id="b3d" aria-label="Switch between picture and 3D view">3D</button><div class="lg" id="note3" hidden></div><a id="credit" target="_blank" rel="noopener" hidden></a></div>
 <div id="set" hidden><div id="setbox"></div></div><div id="chips" hidden></div>
 <div class="sheet" id="hist"><div><div class="top dtop"><button class="x">&times;</button><b id="htitle">History</b></div><div id="hbody"></div></div></div>
 <div class="sheet" id="places"><div><div class="top"><h2 style="font-size:22px;opacity:1">Weather</h2><button class="x">&times;</button></div>
@@ -327,7 +334,7 @@ for(let i=0;i<420;i++)drops.push({x:R(),y:R(),z:.4+R()*.6,p:R()*7});
 const skies={day:["#0b4fa8","#3187d6","#7fc0ee","#d9eefb"],night:["#01030d","#07103a","#182a66","#3a3f78"],dusk:["#1b1d55","#6c3f86","#e56f78","#ffc46b"],grayday:["#39485e","#5d7089","#8a9bb0","#bcc7d3"],graynight:["#05070f","#0f1524","#1d2739","#333e55"],storm:["#070910","#171d30","#2f3a55","#59607a"],snowday:["#566b8c","#8499b8","#b6c6dc","#e9eff7"]};
 /* landscape along the bottom, painted once and reused */
 const ground=document.createElement("canvas"),gx=ground.getContext("2d");let landKey="",spin=null,smoke=[],glows=[];
-function around(){const high=!!(data&&data.elevation>1800);
+function around(){wantLand();const L=landKnown(),high=L?L.kind=="mountain":!!(data&&data.elevation>1800);
  if(near)return{where:near.homes>1200?"city":near.homes>150?"town":near.farm>0?"farm":"wild",high,houses:near.homes,trees:near.woods>0,barn:near.farm>0};
  const l=land();return{where:l=="mountain"?"wild":l,high:high||l=="mountain",houses:l=="mountain"?0:2,trees:true,barn:l=="farm"}}
 function snowOnGround(){const d=data&&data.hourly.snow_depth;return !!d&&d[nowIdx()]>.03}
@@ -887,7 +894,7 @@ function soon(){const m=data.minutely_15,el=$("#nextrain");if(!m){el.style.displ
  let i=m.time.findIndex(t=>t>=data.current.time);if(i<0)i=0;const v=m.precipitation.slice(i,i+8),snow=data.current.temperature_2m<=33,word=snow?"snow":"rain",first=v.findIndex(a=>a>0),top=Math.max(.05,...v);
  el.style.display="";el.innerHTML=`<h2>Next 2 hours</h2><div>${first<0?"No rain or snow expected.":first==0?`It is ${word}ing now.`.replace("raining","raining"):`${word[0].toUpperCase()+word.slice(1)} starting in about ${first*15} minutes.`}</div>${first<0?"":`<div style="display:flex;gap:5px;align-items:flex-end;height:56px;margin-top:10px">${v.map(a=>`<i style="flex:1;border-radius:4px;background:#8fe3ff;height:${Math.max(4,a/top*100)}%"></i>`).join("")}</div><div class="sub top" style="display:flex;justify-content:space-between"><span>Now</span><span>1 hour</span><span>2 hours</span></div>`}`}
 /* ---------- new version notice ---------- */
-const VERSION=13;let newest=VERSION;
+const VERSION=14;let newest=VERSION;
 async function checkUpdate(){if(!location.protocol.startsWith("http"))return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;newest=(await r.json()).version;$("#update").hidden=!(newest>VERSION)}catch(e){}}
 $("#update").onclick=async()=>{const u=location.pathname;$("#update").textContent="Updating...";try{await fetch(u,{cache:"reload"})}catch(e){}if(location.search)location.replace(u);else location.reload()};
 checkUpdate();setInterval(()=>{if(!document.hidden)checkUpdate()},5000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate()});
@@ -897,7 +904,11 @@ $("#tornado").onclick=e=>{if(e.target.id=="tmap")openMap("rain")};
 const demos=[["Live",null],["Storm",{type:"storm",night:true}],["Shooting stars",{type:"clear",night:true}],["Rain",{type:"rain"}],["Snow",{type:"snow"}],["Cloudy",{type:"cloudy"}],["Fog",{type:"fog"}],["Sunny",{type:"clear"}],["Sunset",{type:"partly",dusk:true}]];
 demos.forEach(([name,s],i)=>{const b=document.createElement("button");b.textContent=name;if(!i)b.className="on";b.onclick=()=>{demo=s&&{night:false,dusk:false,cover:10,wind:8,...s};document.querySelectorAll("#chips button").forEach(o=>o.className=o==b?"on":"")};$("#chips").append(b)});
 const same=(a,b)=>Math.abs(a.lat-b.lat)<.01&&Math.abs(a.lon-b.lon)<.01;
-function dots(){const def=p=>p.lat==CHI.lat&&p.lon==CHI.lon;if(!def(spot)&&places.some(def)){places=places.filter(p=>!def(p));save()}$("#dots").textContent="";places.sort((a,b)=>!!b.mine-!!a.mine);places.forEach(p=>{const b=document.createElement("button");if(p.mine){b.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M18 2 2 9l7 2 2 7z"/></svg>';b.dataset.me=1}b.className=same(p,spot)?"on":"";b.setAttribute("aria-label",p.name);b.onclick=()=>go(p);$("#dots").append(b)});
+/* a few well known cities to start the list; taking one out keeps it out */
+function seed(){try{if(localStorage.getItem("wx-seeded"))return;localStorage.setItem("wx-seeded","1")}catch(e){return}
+ for(const[name,lat,lon,pop]of[["Chicago",41.88,-87.63,2700000],["Denver",39.74,-104.99,700000],["Seattle",47.61,-122.33,750000],["St. Louis",38.63,-90.2,280000],["Washington, DC",38.9,-77.04,690000],["New York",40.71,-74.01,8000000]])
+  if(places.length<12&&!places.some(p=>!p.mine&&Math.abs(p.lat-lat)<.15&&Math.abs(p.lon-lon)<.15))places.push({name,lat,lon,pop});save()}
+function dots(){seed();$("#dots").textContent="";places.sort((a,b)=>!!b.mine-!!a.mine);places.forEach(p=>{const b=document.createElement("button");if(p.mine){b.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M18 2 2 9l7 2 2 7z"/></svg>';b.dataset.me=1}b.className=same(p,spot)?"on":"";b.setAttribute("aria-label",p.name);b.onclick=()=>go(p);$("#dots").append(b)});
  $("#saved").textContent="";places.forEach((p,n)=>{const row=document.createElement("div");row.className="box top";row.style.marginBottom="8px";const a=document.createElement("button"),x=document.createElement("button");a.textContent=p.name;a.style.cssText="background:none;flex:1;text-align:left";a.onclick=()=>go(p);x.textContent="Remove";x.style.cssText="background:none;opacity:.6";x.onclick=()=>{if(places.length>1){places.splice(n,1);save();dots()}};row.append(a,x);$("#saved").append(row)})}
 function go(s){if(s.mine)places=places.filter(p=>!p.mine);if(!places.some(p=>same(p,s))){places=[...places,s];while(places.length>12)places.splice(places.findIndex(p=>!p.mine),1)}spot=s;try{localStorage.setItem("wx-picked",s.mine?"0":"1")}catch(e){}save();$("#results").textContent="";$("#q").value="";$("#q").blur();document.querySelectorAll(".sheet").forEach(e=>e.classList.remove("open"));if(!lv.hidden&&!flo)hideList();scrollTo(0,0);load()}
 let typing;$("#q").oninput=e=>{clearTimeout(typing);const q=e.target.value.trim();if(q.length<2){$("#results").textContent="";return}
@@ -1155,9 +1166,11 @@ function openStroll(k){const d=data.daily,today=k<=1,code=today?data.current.wea
  /* far mountains or hills */
  const mh=Math.round(H_*.36),far=layer(mh,(g,h)=>{for(const[s,hi,q,base]of a_.high?[[3,.98,.55,0],[9,.7,.3,0]]:[[3,.5,.6,0],[9,.34,.42,0]]){
      const top=x=>{let v=fbm(x,s,a_.high?3.2:1.6);v=a_.high?clamp((v-.26)*1.9,0,1):v;return h-h*hi*(.18+v*.82)},pts=[[0,h]];for(let x=0;x<=TW;x+=3)pts.push([x,top(x)]);pts.push([TW,h]);
-     const rock=tone(a_.high?"#3d4f70":"#3f6654",q);poly(g,pts,grad(g,h*(1-hi),h,mixc(rock,"#ffffff",.08),mixc(rock,haze,.4)));
-     for(let x=0;x<TW;x+=3){const y=top(x),slope=top((x+18)%TW)-y;g.fillStyle=slope>0?"rgba(255,235,210,.10)":"rgba(10,15,40,.16)";g.fillRect(x,y,3,h*.12+ring(x,s+5,60)*h*.1);
-       if((a_.high||snow)&&y<h*(1-hi*.42)){g.fillStyle=tone(slope>0?"#fbfdff":"#c3d2ea",q*.6);g.fillRect(x,y,3.4,(h*(1-hi*.42)-y)*.45*(.4+ring(x,s+6,90)))}}}});
+     const rock=tone(a_.high?"#3d4f70":"#3f6654",q),ridge_=()=>{g.beginPath();pts.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath()};poly(g,pts,grad(g,h*(1-hi),h,mixc(rock,"#ffffff",.1),mixc(rock,haze,.45)));
+     g.save();ridge_();g.clip();
+     for(let x=30;x<TW-30;x+=30){const y=top(x);if(y<top(x-30)&&y<=top(x+30)){const d_=h*hi*.55;poly(g,[[x,y-1],[x+d_*.75,y+d_],[x+d_*.18,y+d_*.82],[x+d_*.05,y+d_*.45]],"rgba(12,20,48,.2)")}}
+     if(a_.high||snow){const line=h*(1-hi*.58),cap=[[0,0]];for(let x=0;x<=TW;x+=14){const y=top(x);cap.push([x,Math.min(h,y+Math.max(0,line-y)*(.55+((x/14)%2)*.3)+2)])}cap.push([TW,0]);poly(g,cap,grad(g,h*(1-hi),line,tone("#ffffff",q*.5),tone("#cddaf0",q*.75)))}
+     g.restore()}});
  /* forested ridge */
  const fh=Math.round(H_*.22),forest=layer(fh,(g,h,wrap)=>{const top=x=>h*.62-fbm(x,21,2)*h*.6+h*.2,pts=[[0,h]];for(let x=0;x<=TW;x+=6)pts.push([x,top(x)]);pts.push([TW,h]);
    poly(g,pts,grad(g,h*.2,h,tone(snow?"#cfdcea":"#2f5a3c",.3),tone(snow?"#aebfd4":"#1f3f2c",.2)));
@@ -1202,10 +1215,10 @@ function openStroll(k){const d=data.daily,today=k<=1,code=today?data.current.wea
    if(a_.trees)for(let x=90;x<TW;x+=rg(330,620)){const y=top(x%TW)+h*.12,tall=rg(h*.4,h*.68),r=rnd();wrap(x%TW,u=>{const keep=seed;if(r<.62)pine(g,u,y,tall,tone("#123826",0));else bare(g,u,y,tall*.3,0,tall*.05,tone("#2c2019",0),5);seed=keep;});rnd()}},1400);
  const flakes=Array.from({length:t_=="snow"?420:t_=="rain"||t_=="storm"?300:0},()=>({x:rnd()*W_,y:rnd()*H_,z:rg(.35,1),p:rnd()*7}));
  const stars_=night&&!gray?Array.from({length:240},()=>[rnd()*W_,rnd()*hz*.8,rg(.4,1.7),rnd()*7]):[];
- $("#strollcap").innerHTML=`<small></small><b>${D(today?data.current.temperature_2m:d.temperature_2m_max[k])}</b><span>${today?"Now":new Date(d.time[k]+"T12:00").toLocaleDateString("en-US",{weekday:"long"})} &middot; ${words[code]||""}</span>`;$("#strollcap small").textContent=spot.name;
+
  const me={raf:0,pan:0,last:0,off:0,layers:[far,forest,towns,near_]};closeStrollNow();roll=me;
  const strip=(c,h,y,sp)=>{let o=((me.off*sp)%TW+TW)%TW;g0.drawImage(c,-o,y,TW,h);if(o>TW-W_)g0.drawImage(c,TW-o,y,TW,h)};
- const step=ms=>{if(roll!=me)return;const t=ms/1000,dt=Math.min(.05,t-(me.last||t));me.last=t;me.off+=dt*22+me.pan;me.pan*=.9;
+ const step=ms=>{if(roll!=me)return;if(v3||(show_&&show_.box.children.length)){me.raf=requestAnimationFrame(step);return}const t=ms/1000,dt=Math.min(.05,t-(me.last||t));me.last=t;me.off+=dt*22+me.pan;me.pan*=.9;
   g0.fillStyle=grad(g0,0,hz,sky[0],sky[2]);g0.fillRect(0,0,W_,H_);g0.fillStyle=grad(g0,hz*.55,hz,"rgba(0,0,0,0)",haze);g0.fillRect(0,hz*.55,W_,H_-hz*.55);
   for(const[x_,y,r,p]of stars_){g0.globalAlpha=.4+.6*Math.abs(Math.sin(t*.7+p));g0.fillStyle="#fff";g0.fillRect(x_,y,r,r)}g0.globalAlpha=1;
   if(!gray){const sx=W_*.74,sy=H_*.17,q=g0.createRadialGradient(sx,sy,0,sx,sy,night?110:260);q.addColorStop(0,night?"#f6f4e6":"#ffffff");q.addColorStop(night?.22:.09,night?"#dedbc4":"#fff2bd");q.addColorStop(night?.24:.13,night?"rgba(210,220,255,.25)":"rgba(255,226,140,.45)");q.addColorStop(1,"rgba(255,220,150,0)");g0.fillStyle=q;g0.fillRect(0,0,W_,hz)}
@@ -1226,9 +1239,10 @@ function openStroll(k){const d=data.daily,today=k<=1,code=today?data.current.wea
   me.raf=requestAnimationFrame(step)};
  step(performance.now());me.raf||0}
 function closeStrollNow(){if(roll){cancelAnimationFrame(roll.raf);for(const c of roll.layers)c.width=c.height=0;roll=null}}
-$("#strollx").onclick=()=>{$("#stroll").classList.add("closing");setTimeout(()=>{closeStrollNow();$("#stroll").hidden=true},330)};
+$("#b3d").onclick=()=>{if(v3){close3d();openPhotos()}else{closePhotos();open3d()}};
+$("#strollx").onclick=()=>{$("#stroll").classList.add("closing");setTimeout(()=>{closePhotos();close3d();closeStrollNow();$("#stroll").hidden=true},330)};
 {let px=null;const c=$("#strollcv");c.addEventListener("pointerdown",e=>{px=e.clientX;try{c.setPointerCapture(e.pointerId)}catch(x){}});c.addEventListener("pointermove",e=>{if(px!=null&&roll){const dx=px-e.clientX;px=e.clientX;roll.off+=dx*1.2;roll.pan=dx*.5}});for(const n of["pointerup","pointercancel"])c.addEventListener(n,()=>px=null)}
-document.addEventListener("click",e=>{const pic=e.target.closest(".scene");if(!pic||!data)return;e.stopPropagation();e.preventDefault();const row=pic.closest("[data-d]");if(!row&&sel<0){const real=data;data={...real,hourly:real.past.hourly,daily:real.past.daily};try{openStroll(9+sel)}finally{data=real}}else openStroll(row?+row.dataset.d+1:sel+1)},true);
+document.addEventListener("click",e=>{const pic=e.target.closest(".scene");if(!pic||!data)return;e.stopPropagation();e.preventDefault();const row=pic.closest("[data-d]");if(!row&&sel<0){const real=data;data={...real,hourly:real.past.hourly,daily:real.past.daily};try{openStroll(9+sel)}finally{data=real}}else openStroll(row?+row.dataset.d+1:sel+1);openPhotos()},true);
 /* ---------- the blue day marker glides like a drop of glass ---------- */
 {const strip=$("#strip");
  const thumbTo=(x,anim)=>{const th=$("#dthumb");if(!th)return;th.style.transition=anim?"":"none";th.style.transform=`translateX(${x}px)`;if(!anim){th.offsetWidth;th.style.transition=""}};
@@ -1253,4 +1267,127 @@ function pageView(){const d=data.daily,c=data.current;$("#dtitle").textContent=P
   out+=`<button class="hbtn" id="ahist">Open full history</button>`}
  else{const a=extra.aqi;out=`<div class="big" style="margin-top:10px">${a==null?"--":F(a)}</div><div class="sub">US Air Quality Index right now</div><h3>What the numbers mean</h3><div class="box">${[["0 to 50","Good"],["51 to 100","Moderate"],["101 to 150","Unhealthy for sensitive groups"],["151 to 200","Unhealthy"],["201 to 300","Very unhealthy"],["301 and up","Hazardous"]].map(r=>kv(r[0],r[1])).join("")}</div>`}
  $("#body").innerHTML=out;const b=$("#ahist");if(b)b.onclick=()=>{$("#detail").classList.remove("open");$("#hopen").click()}}
+/* ---------- what the land around here is really like ---------- */
+const lands={};
+async function getLand(s){const k=s.lat.toFixed(2)+","+s.lon.toFixed(2);if(k in lands)return lands[k];
+ try{const c=JSON.parse(localStorage.getItem("wx-land-"+k));if(c)return lands[k]=c}catch(e){}
+ const N=20,dLat=.072,dLon=dLat/Math.max(.2,Math.cos(s.lat*Math.PI/180)),pts=[];
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++)pts.push([s.lat+(j/(N-1)-.5)*2*dLat,s.lon+(i/(N-1)-.5)*2*dLon]);
+ const calls=[];for(let a=0;a<pts.length;a+=100){const p=pts.slice(a,a+100);calls.push(get(`https://api.open-meteo.com/v1/elevation?latitude=${p.map(q=>q[0].toFixed(4))}&longitude=${p.map(q=>q[1].toFixed(4))}`))}
+ const z=(await Promise.all(calls)).flatMap(j=>j.elevation);if(z.length!=N*N)throw 0;
+ const srt=[...z].sort((a,b)=>a-b),relief=srt[N*N-8]-srt[8],sea=z.filter(v=>v<=0).length>N*N*.08&&srt[N*N>>1]<80;
+ const out={N,z,relief,sea,kind:relief>450?"mountain":relief>120?"hill":"flat"};lands[k]=out;try{localStorage.setItem("wx-land-"+k,JSON.stringify(out))}catch(e){}return out}
+const landKnown=()=>lands[spot.lat.toFixed(2)+","+spot.lon.toFixed(2)];
+let askedLand="";
+function wantLand(){const k=spot.lat.toFixed(2)+","+spot.lon.toFixed(2);if(askedLand==k)return;askedLand=k;getLand(spot).then(()=>{if(data)render()}).catch(()=>{})}
+/* ---------- 3D view: the same place, to look around in ---------- */
+let v3=null,babylon=null;
+const loadBabylon=()=>babylon||(babylon=new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/babylonjs@8/babylon.js";s.onload=ok;s.onerror=()=>{babylon=null;s.remove();no()};document.head.append(s)}));
+function close3d(){if(v3){v3.engine&&v3.engine.dispose();v3.cv.remove();v3=null}$("#note3").hidden=true;$("#stroll").classList.remove("in3d");$("#b3d").textContent="3D"}
+async function open3d(){const me={cv:document.createElement("canvas")};v3=me;me.cv.id="cv3d";$("#stroll").prepend(me.cv);$("#stroll").classList.add("in3d");$("#b3d").textContent="Photo";const note=$("#note3");note.hidden=false;note.textContent="Building the 3D view...";
+ let ground_=null;try{await loadBabylon()}catch(e){if(v3==me)note.textContent="The 3D engine could not be downloaded. Check the connection and try again.";return}
+ try{ground_=await getLand(spot)}catch(e){}
+ if(v3!=me)return;try{build3d(me,ground_);note.hidden=!!ground_;note.textContent=ground_?"":"Real land shape unavailable, showing typical land"}catch(e){console.error(e);note.textContent="3D is not supported on this device."}}
+function build3d(me,L){const B=BABYLON,engine=new B.Engine(me.cv,true,{adaptToDeviceRatio:false});engine.setHardwareScalingLevel(1/Math.min(devicePixelRatio||1,1.6));me.engine=engine;
+ const sc=new B.Scene(engine),a_=around(),code=data.current.weather_code,t_=kind(code),night=!data.current.is_day,snow=t_=="snow"||snowOnGround(),gray=["rain","cloudy","fog","snow","storm"].includes(t_);
+ const C=h=>B.Color3.FromHexString(h),key=t_=="storm"?"storm":gray?(night?"graynight":t_=="snow"?"snowday":"grayday"):night?"night":"day",sky=skies[key],hazeC=C(sky[2]);
+ sc.clearColor=B.Color4.FromColor3(hazeC,1);sc.fogMode=B.Scene.FOGMODE_EXP2;sc.fogDensity=t_=="fog"?.009:gray?.0035:.0018;sc.fogColor=hazeC;
+ let seed=Math.abs(Math.round(spot.lat*997+spot.lon*131))||7;const rnd=()=>{seed=(seed*16807)%2147483647;return(seed%100000)/100000},rg=(a,b)=>a+rnd()*(b-a),pick_=a=>a[Math.floor(rnd()*a.length)];
+ const hemi=new B.HemisphericLight("h",new B.Vector3(0,1,0),sc);hemi.intensity=night?.38:gray?.85:.65;hemi.groundColor=C("#59616f");if(night)hemi.diffuse=C("#9fb2ff");
+ const sun=new B.DirectionalLight("s",new B.Vector3(-.6,-.55,.4),sc);sun.intensity=night?.15:gray?.25:.9;
+ /* sky dome */
+ const dome=B.MeshBuilder.CreateSphere("sky",{diameter:1600,segments:24,sideOrientation:B.Mesh.BACKSIDE},sc),dp=dome.getVerticesData("position"),dc=[],c0=C(sky[0]),c1=C(sky[1]);
+ for(let i=0;i<dp.length;i+=3){const q=clamp(dp[i+1]/800,0,1),c=q<.18?B.Color3.Lerp(hazeC,c1,q/.18):B.Color3.Lerp(c1,c0,(q-.18)/.82);dc.push(c.r,c.g,c.b,1)}
+ dome.setVerticesData("color",dc);const dm=new B.StandardMaterial("d",sc);dm.disableLighting=true;dm.emissiveColor=C("#ffffff");dm.fogEnabled=false;dome.material=dm;dome.infiniteDistance=true;
+ /* land: real heights where we have them */
+ const SIZE=520,sea=L&&L.sea,water_=sea||a_.water||(near&&near.water>0),high=L?L.kind=="mountain":a_.high;
+ const zs=L?L.z:null,N=L?L.N:20,home=L?(zs[N*(N/2-1)+N/2-1]+zs[N*(N/2)+N/2])/2:0,scale=L?Math.min(.055,95/Math.max(L.relief,1)):0;
+ const real=(px,pz)=>{if(!L){const r=Math.hypot(px,pz)/260,v=noise(px/70+9,pz/70+3)*.65+noise(px/27,pz/27)*.35;return (v-.35)*(high?150:36)*clamp(r*1.7-.25,0,1)}
+   const u=clamp(px/SIZE+.5,0,.999)*(N-1),v=clamp(pz/SIZE+.5,0,.999)*(N-1),i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,g=(x_,y_)=>zs[y_*N+x_];
+   return((g(i,j)*(1-a)+g(i+1,j)*a)*(1-b)+(g(i,j+1)*(1-a)+g(i+1,j+1)*a)*b-home)*scale};
+ const height=(px,pz)=>{const r=Math.hypot(px,pz),f=clamp((r-42)/55,0,1),y=real(px,pz);return y*f+(noise(px/9,pz/9)-.5)*(high?5:2)*f};
+ const G=130,pos=[],idx=[],cols=[],nor=[];let top=1;
+ for(let j=0;j<=G;j++)for(let i=0;i<=G;i++){const px=(i/G-.5)*SIZE,pz=(j/G-.5)*SIZE,y=height(px,pz);top=Math.max(top,y);pos.push(px,y,pz)}
+ for(let j=0;j<G;j++)for(let i=0;i<G;i++){const a=j*(G+1)+i,b=a+1,c=a+G+1,d=c+1;idx.push(a,b,c,b,d,c)}
+ B.VertexData.ComputeNormals(pos,idx,nor);if(nor[1]<0){idx.reverse();B.VertexData.ComputeNormals(pos,idx,nor)}
+ const dry=!snow&&!high&&data.current.relative_humidity_2m<22;
+ for(let p=0;p<pos.length;p+=3){const px=pos[p],y=pos[p+1],pz=pos[p+2],ny=nor[p+1],q=noise(px/6+50,pz/6+80);let c=C(dry?"#b89262":"#4f7f3a");c=B.Color3.Lerp(c,C(dry?"#d2b183":"#7b9a4a"),q);
+   if(a_.where=="farm"&&Math.hypot(px,pz)>28&&ny>.95)c=C(["#8a9f43","#b9a14c","#6c8f3c","#8d7246"][(Math.floor((px+999)/34)*3+Math.floor((pz+999)/28))%4]);
+   if(high){const hf=clamp((y/top-.25)*2,0,1);c=B.Color3.Lerp(c,C("#35553a"),clamp(y/top*3,0,1));c=B.Color3.Lerp(c,C("#6e6a66"),hf)}
+   if(ny<.82)c=B.Color3.Lerp(c,C("#655d55"),clamp((.82-ny)*4,0,1));
+   if(snow)c=B.Color3.Lerp(c,C("#eef3fb"),clamp((ny-.55)*3,0,1)*.94);else if(high&&y>top*.62)c=B.Color3.Lerp(c,C("#eef3fb"),clamp((y/top-.62)*5,0,1)*clamp((ny-.5)*3,0,1));
+   if(sea&&y<.3-home*scale+1.5&&Math.hypot(px,pz)>42)c=C("#d8c493");
+   cols.push(c.r,c.g,c.b,1)}
+ const vd=new B.VertexData();Object.assign(vd,{positions:pos,indices:idx,normals:nor,colors:cols});const land_=new B.Mesh("land",sc);vd.applyToMesh(land_);
+ const mat=(col,emit)=>{const m=new B.StandardMaterial("m",sc);m.diffuseColor=C(col);m.specularColor=C("#000000");if(emit)m.emissiveColor=C(emit);return m};
+ land_.material=mat("#ffffff");land_.material.backFaceCulling=false;
+ if(water_){const w=B.MeshBuilder.CreateGround("w",{width:sea?SIZE*2.6:130,height:sea?SIZE*2.6:26},sc),m=mat("#24597f",night?"#081828":"#000000");m.specularColor=C("#8899aa");m.alpha=.94;w.material=m;w.position.set(0,sea?Math.min(-.35,-home*scale):.12,sea?0:-31)}
+ /* things that stand on the land, drawn as many copies of a few shapes */
+ const many=(mesh,list,m)=>{if(!list.length){mesh.dispose();return}mesh.material=m;const M=new Float32Array(16*list.length),K=new Float32Array(4*list.length);
+   list.forEach((o,i)=>{B.Matrix.Compose(new B.Vector3(o.w,o.h,o.d),B.Quaternion.RotationYawPitchRoll(o.r||0,0,0),new B.Vector3(o.x,o.y,o.z)).copyToArray(M,i*16);const c=C(o.c);K.set([c.r,c.g,c.b,1],i*4)});
+   mesh.thinInstanceSetBuffer("matrix",M,16);mesh.thinInstanceSetBuffer("color",K,4);mesh.alwaysSelectAsActiveMesh=true};
+ const box=()=>B.MeshBuilder.CreateBox("b",{size:1},sc),cone=(n,tes,dt=0)=>B.MeshBuilder.CreateCylinder(n,{diameterTop:dt,diameterBottom:1,height:1,tessellation:tes},sc);
+ const walls=[],roofs=[],glass=[],lit=[],trunks=[],leaves=[],caps=[],silos=[],poles=[],bulbs=[],lamps_=night||gray;
+ const spots=[];const free=(px,pz,r)=>!spots.some(s=>Math.hypot(s[0]-px,s[1]-pz)<s[2]+r)&&!(water_&&!sea&&Math.abs(pz+31)<15&&Math.abs(px)<68)&&Math.abs(pz)>3.4;
+ const house=(px,pz,w,h,d,col,roofC,turn)=>{const y=height(px,pz);spots.push([px,pz,Math.max(w,d)*.8]);walls.push({x:px,y:y+h/2,z:pz,w,h,d,r:turn,c:col});
+   roofs.push({x:px,y:y+h+h*.3,z:pz,w:w*1.6,h:h*.62,d:d*1.6,r:turn+Math.PI/4,c:snow?"#f2f6fd":roofC});
+   for(const side of[-1,1])for(const u of[-.27,.27])for(const lv of(h>2.6?[.3,.72]:[.5])){const co=Math.cos(turn),si=Math.sin(turn),lx=u*w,lz=side*(d/2+.03);(lamps_&&rnd()<.7?lit:glass).push({x:px+lx*co+lz*si,y:y+h*lv,z:pz-lx*si+lz*co,w:w*.2,h:h*.2,d:.08,r:turn,c:"#ffffff"})}};
+ const paints=["#b9513f","#d9c9a4","#5f86a8","#c59a52","#7b8f6a","#e6e2d8","#8a6656"],roofsC=["#4a3438","#3b4350","#5b4a3a"];
+ if(a_.where=="city"){for(let gx_=-6;gx_<=6;gx_++)for(let gz=-6;gz<=6;gz++){const px=gx_*9+rg(-1.5,1.5),pz=gz*9+rg(-1.5,1.5),r=Math.hypot(px,pz);if(r>56||rnd()<.12||!free(px,pz,3))continue;
+     const w=rg(3.5,6),d=rg(3.5,6),h=rg(4,10)+Math.max(0,30-r*.7)*rnd(),y=height(px,pz);walls.push({x:px,y:y+h/2,z:pz,w,h,d,c:pick_(["#55698c","#8b7a70","#6a8490","#44506c","#a29488"])});spots.push([px,pz,4]);
+     for(let lv=1.4;lv<h-.8;lv+=1.7)for(const side of[-1,1])for(const u of[-.25,.25]){(rnd()<(lamps_?.5:.1)?lit:glass).push({x:px+u*w,y:y+lv,z:pz+side*(d/2+.03),w:w*.28,h:.8,d:.06,c:"#ffffff"});(rnd()<(lamps_?.5:.1)?lit:glass).push({x:px+side*(w/2+.03),y:y+lv,z:pz+u*d,w:.06,h:.8,d:d*.28,c:"#ffffff"})}
+     roofs.push({x:px,y:y+h+.3,z:pz,w:w*.7,h:.6,d:d*.7,r:Math.PI/4,c:snow?"#f2f6fd":"#2c3346"})}}
+ else{const n=!a_.houses?1:a_.where=="town"?46:a_.where=="farm"?5:6;
+   if(a_.where=="farm"){house(14,13,9,5,6,"#a22f26",snow?"#f2f6fd":"#4a3a40",.2);const y=height(23,9);silos.push({x:23,y:y+5,z:9,w:3.6,h:10,d:3.6,c:"#c9ced6"});caps.push({x:23,y:y+10.8,z:9,w:3.8,h:1.6,d:3.8,c:snow?"#f2f6fd":"#7d8798"});
+     for(let i=-22;i<=2;i+=2)for(const z_ of[8,20]){poles.push({x:i,y:height(i,z_)+.6,z:z_,w:.25,h:1.2,d:.25,c:"#8a6a45"})}}
+   if(a_.where=="town"){const y=height(-9,10);house(-9,10,4,4.5,7,"#ece9df","#3d4557",0);walls.push({x:-9,y:y+5,z:5.5,w:2.6,h:10,d:2.6,c:"#ece9df"});roofs.push({x:-9,y:y+12.5,z:5.5,w:3.8,h:5,d:3.8,r:Math.PI/4,c:snow?"#f2f6fd":"#333c50"})}
+   for(let i=0,made=0;i<900&&made<n;i++){const an=rnd()*6.28,r=a_.where=="town"?7+rnd()*36:9+rnd()*(a_.where=="farm"?34:22),px=Math.cos(an)*r,pz=Math.sin(an)*r*(a_.where=="town"?.8:1);if(!free(px,pz,3.3))continue;
+     house(px,pz,rg(3.4,4.8),rg(2.2,3.6),rg(3,4),a_.houses?pick_(paints):"#6e4a32",pick_(roofsC),pick_([0,Math.PI/2,0,.18,-.18]));made++}}
+ const nTrees=a_.where=="city"?110:dry?70:high?2600:a_.trees?(L&&L.kind=="hill"?1600:1100):60;
+ for(let i=0,made=0;i<nTrees*3&&made<nTrees;i++){const far=rnd()<.72,an=rnd()*6.28,r=far?40+Math.pow(rnd(),.8)*(high?190:165):7+rnd()*36,px=Math.cos(an)*r,pz=Math.sin(an)*r,y=height(px,pz);
+   if(!free(px,pz,1)||(sea&&r>42&&y<-home*scale+1)||(high&&y>top*.55)||(far&&noise(px/22+7,pz/22+7)<.45))continue;const s=rg(.7,1.35);made++;
+   trunks.push({x:px,y:y+.45*s,z:pz,w:.28*s,h:.9*s,d:.28*s,c:dry?"#4f7f4a":"#5a3f2a"});
+   if(dry){trunks[trunks.length-1]={x:px,y:y+1.1*s,z:pz,w:.45*s,h:2.2*s,d:.45*s,c:"#4f7f4a"};continue}
+   const col=pick_(["#1f4a34","#2a5a3c","#255040"]);leaves.push({x:px,y:y+2.1*s,z:pz,w:1.9*s,h:2.9*s,d:1.9*s,c:col});leaves.push({x:px,y:y+3.2*s,z:pz,w:1.3*s,h:2.2*s,d:1.3*s,c:col});if(snow)caps.push({x:px,y:y+4*s,z:pz,w:.62*s,h:.9*s,d:.62*s,c:"#eef3fb"})}
+ /* a road through the middle with street lamps */
+ for(let px=-60;px<60;px+=3){poles.push({x:px,y:height(px+1.5,0)+.09,z:0,w:3.05,h:.12,d:3.4,c:snow?"#8d97a8":"#3c4048"})}
+ for(let px=-42;px<=42;px+=14){const y=height(px,2.4);poles.push({x:px,y:y+1.8,z:2.4,w:.2,h:3.6,d:.2,c:"#232a36"});(lamps_?lit:glass).push({x:px,y:y+3.8,z:2.4,w:.6,h:.6,d:.6,c:"#ffffff"})}
+ const white=mat("#ffffff");many(box(),walls,white);many(cone("r",4),roofs,white);many(box(),poles,white);many(box(),glass,mat("#7fa6cc",night?"#111a28":"#1b2a3a"));many(box(),lit,mat("#000000","#ffd783"));
+ many(cone("t",6,.6),trunks,white);many(cone("l",7),leaves,white);many(cone("c",7),caps,white);many(cone("si",16,1),silos,white);
+ if(lamps_){const gl_=new B.GlowLayer("g",sc,{blurKernelSize:32});gl_.addExcludedMesh(dome);gl_.intensity=night?.8:.35}
+ /* two cars out on the road */
+ const cars=[["#e2483d",1],["#2f86d8",-1]].map(([c,way],i)=>{const a=B.MeshBuilder.CreateBox("car",{width:2.4,height:.8,depth:1.2},sc);a.material=mat(c);const r=B.MeshBuilder.CreateBox("cab",{width:1.2,height:.6,depth:1.1},sc);r.material=a.material;r.parent=a;r.position.set(-.2,.65,0);return{a,way,at:i*50}});
+ /* rain or snow falling around whoever is looking */
+ if(t_=="snow"||t_=="rain"||t_=="storm"){const isSnow=t_=="snow",dt=new B.DynamicTexture("p",{width:32,height:32},sc,false),g=dt.getContext();g.fillStyle="#fff";g.beginPath();if(isSnow)g.arc(16,16,12,0,7);else g.rect(14,0,4,32);g.fill();dt.update();dt.hasAlpha=true;
+   const ps=new B.ParticleSystem("p",2600,sc);ps.particleTexture=dt;ps.emitter=new B.Vector3(0,45,0);ps.minEmitBox=new B.Vector3(-70,-5,-70);ps.maxEmitBox=new B.Vector3(70,5,70);ps.blendMode=B.ParticleSystem.BLENDMODE_STANDARD;
+   ps.color1=ps.color2=new B.Color4(.9,.95,1,isSnow?.95:.5);ps.colorDead=new B.Color4(.9,.95,1,0);ps.minSize=isSnow?.18:.5;ps.maxSize=isSnow?.45:.9;if(!isSnow){ps.minScaleX=.18;ps.maxScaleX=.18}
+   ps.emitRate=isSnow?420:1100;ps.direction1=new B.Vector3(-.4,-1,-.2);ps.direction2=new B.Vector3(.4,-1,.2);ps.minEmitPower=isSnow?6:45;ps.maxEmitPower=isSnow?9:60;ps.minLifeTime=isSnow?6:.9;ps.maxLifeTime=isSnow?8:1.2;ps.preWarmCycles=200;ps.preWarmStepOffset=3;ps.start()}
+ const cam=new B.ArcRotateCamera("cam",-Math.PI/2+.35,1.28,a_.where=="city"?105:74,new B.Vector3(0,a_.where=="city"?8:3,0),sc);cam.attachControl(me.cv,true);
+ Object.assign(cam,{lowerRadiusLimit:14,upperRadiusLimit:200,lowerBetaLimit:.35,upperBetaLimit:1.52,panningSensibility:0,pinchDeltaPercentage:.002,wheelDeltaPercentage:.02,angularSensibilityX:650,angularSensibilityY:850,fov:.95,maxZ:3000});
+ let touched=false;me.cv.addEventListener("pointerdown",()=>touched=true);me.cam=cam;
+ sc.onBeforeRenderObservable.add(()=>{const dt=engine.getDeltaTime()/1000;if(!touched)cam.alpha+=dt*.05;
+   for(const c of cars){c.at=(c.at+dt*9)%120;const px=c.way*(c.at-60);c.a.position.set(px,height(px,c.way*.8)+.65,c.way*.8);c.a.rotation.y=c.way>0?0:Math.PI}
+   const p=cam.position,min=height(p.x,p.z)+4;if(p.y<min&&cam.beta>cam.lowerBetaLimit)cam.beta=Math.max(cam.lowerBetaLimit,cam.beta-dt*1.5)});
+ engine.runRenderLoop(()=>sc.render());me.ready=true}
+/* ---------- real photographs taken near the place, from Wikimedia Commons ---------- */
+const shots={};let show_=null;
+async function findPhotos(s){const k=s.lat.toFixed(2)+","+s.lon.toFixed(2);if(shots[k])return shots[k];
+ const j=await get(`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=geosearch&ggscoord=${s.lat}%7C${s.lon}&ggsradius=10000&ggslimit=200&ggsnamespace=6&prop=imageinfo&iiprop=url%7Csize%7Cmime%7Cextmetadata&iiurlwidth=1920&iiextmetadatafilter=Artist%7CLicenseShortName%7CDateTimeOriginal`);
+ const no=/map|logo|diagram|plan\b|sign|interior|inside|portrait|seal|coat of|chart|plaque|marker|car\b|truck|bus\b|train|people|meeting|ceremony|document|poster|room|grave|food|insect|flower|specimen/i,yes=/view|panorama|landscape|mountain|town|village|lake|river|valley|downtown|skyline|street|peak|range|park|sunset|winter|snow/i;
+ const cold=snowOnGround()||(data&&data.current.temperature_2m<38),list=[];
+ for(const p of Object.values((j.query||{}).pages||{})){const i=(p.imageinfo||[])[0];if(!i||i.mime!="image/jpeg"||i.width<1400||i.width<i.height*1.2||no.test(p.title))continue;
+   const m=i.extmetadata||{},plain=v=>String(v&&v.value||"").replace(/<[^>]*>/g,"").trim(),when=plain(m.DateTimeOriginal),mo=+(when.match(/\d{4}-(\d\d)/)||[])[1]||0,year=+(when.match(/(19|20)\d\d/)||[0])[0];
+   const winter=[12,1,2,3].includes(mo),score=(yes.test(p.title)?3:0)+(mo?(winter==cold?4:-2):0)+(year&&year<2000?-5:0)+(i.width/i.height>1.6?1:0);
+   list.push({src:i.thumburl||i.url,page:i.descriptionurl,who:plain(m.Artist).slice(0,40)||"Unknown",lic:plain(m.LicenseShortName),score})}
+ return shots[k]=list.sort((a,b)=>b.score-a.score).slice(0,14)}
+function closePhotos(){if(show_){clearTimeout(show_.timer);show_.box.remove();show_=null}$("#credit").hidden=true;$("#stroll").classList.remove("real")}
+async function openPhotos(){closePhotos();const me={box:document.createElement("div"),n:0,fails:0};show_=me;me.box.id="photos";$("#stroll").prepend(me.box);
+ let list=[];try{list=await findPhotos(spot)}catch(e){}if(show_!=me)return;if(!list.length){closePhotos();return}
+ const next=()=>{if(show_!=me)return;const p=list[me.n%list.length],im=new Image();
+   im.onerror=()=>{if(show_==me&&++me.fails<list.length){me.n++;next()}else if(show_==me)closePhotos()};
+   im.onload=()=>{if(show_!=me)return;me.fails=0;im.alt="Photo taken near this place";im.className=me.n%2?"rtl":"ltr";me.box.append(im);$("#stroll").classList.add("real");
+     const old=[...me.box.children];if(old.length>2)old[0].remove();const c=$("#credit");c.hidden=false;c.textContent=`${p.who} \u00b7 ${p.lic} \u00b7 Wikimedia Commons`;c.href=p.page;
+     me.n++;clearTimeout(me.timer);me.timer=setTimeout(next,13000)};
+   im.src=p.src};
+ me.box.onclick=()=>{clearTimeout(me.timer);next()};next()}
 </script></body></html>
