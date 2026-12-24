@@ -246,6 +246,7 @@ body.listing{overflow:hidden}body.listing #dock,body.listing #minibar{visibility
 .scene{cursor:pointer}
 .chart *{pointer-events:none}#read{min-height:112px;overflow:hidden}
 #strip[hidden]{display:none}
+#detail>div{position:relative;overflow-x:clip}
 #quip{font-size:15px;font-style:italic;opacity:.92;margin-top:6px;text-shadow:0 1px 4px #0007}
 #b3d{position:absolute;right:14px;top:calc(env(safe-area-inset-top) + 12px);width:46px;height:46px;border-radius:50%;font-size:16px;font-weight:700;z-index:2}#strollx{z-index:2}
 #cv3d{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none;z-index:1}#note3{position:absolute;z-index:2;left:20px;right:20px;bottom:calc(env(safe-area-inset-bottom) + 20px);padding:12px 16px;border-radius:22px;text-align:center;font-size:14px;pointer-events:none}#note3[hidden]{display:none}
@@ -894,7 +895,7 @@ function soon(){const m=data.minutely_15,el=$("#nextrain");if(!m){el.style.displ
  let i=m.time.findIndex(t=>t>=data.current.time);if(i<0)i=0;const v=m.precipitation.slice(i,i+8),snow=data.current.temperature_2m<=33,word=snow?"snow":"rain",first=v.findIndex(a=>a>0),top=Math.max(.05,...v);
  el.style.display="";el.innerHTML=`<h2>Next 2 hours</h2><div>${first<0?"No rain or snow expected.":first==0?`It is ${word}ing now.`.replace("raining","raining"):`${word[0].toUpperCase()+word.slice(1)} starting in about ${first*15} minutes.`}</div>${first<0?"":`<div style="display:flex;gap:5px;align-items:flex-end;height:56px;margin-top:10px">${v.map(a=>`<i style="flex:1;border-radius:4px;background:#8fe3ff;height:${Math.max(4,a/top*100)}%"></i>`).join("")}</div><div class="sub top" style="display:flex;justify-content:space-between"><span>Now</span><span>1 hour</span><span>2 hours</span></div>`}`}
 /* ---------- new version notice ---------- */
-const VERSION=14;let newest=VERSION;
+const VERSION=15;let newest=VERSION;
 async function checkUpdate(){if(!location.protocol.startsWith("http"))return;try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;newest=(await r.json()).version;$("#update").hidden=!(newest>VERSION)}catch(e){}}
 $("#update").onclick=async()=>{const u=location.pathname;$("#update").textContent="Updating...";try{await fetch(u,{cache:"reload"})}catch(e){}if(location.search)location.replace(u);else location.reload()};
 checkUpdate();setInterval(()=>{if(!document.hidden)checkUpdate()},5000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate()});
@@ -939,7 +940,17 @@ function melt(change){const olds=["hours","days"].map(id=>{const el=$("#"+id);el
 $("#hours").onclick=()=>show(["temp","rain","wind","vis"][mode],0);
 $("#days").onclick=e=>{const r=e.target.closest("[data-d]");if(r)show("temp",+r.dataset.d)};
 $("main").addEventListener("click",e=>{const c=e.target.closest("[data-m]");if(c&&c.dataset.m)show(c.dataset.m,0)});
-$("#strip").onclick=e=>{const b=e.target.closest("[data-s]");if(b){sel=+b.dataset.s;detail()}};
+/* changing day: the old readout and graph pour out one side while the new ones pour in from the other */
+function pickDay(n){const body=$("#body"),dir=Math.sign(n-sel);
+ document.querySelectorAll(".dayghost").forEach(g=>g.remove());body.getAnimations().forEach(a=>a.cancel());
+ if(!dir||matchMedia("(prefers-reduced-motion:reduce)").matches){sel=n;detail();return}
+ const g=body.cloneNode(true);g.className="dayghost";g.setAttribute("aria-hidden","true");
+ const top=body.offsetTop,left=body.offsetLeft,w=body.offsetWidth;
+ sel=n;detail();
+ Object.assign(g.style,{position:"absolute",top:top+"px",left:left+"px",width:w+"px",margin:0,pointerEvents:"none"});body.after(g);
+ g.animate([{transform:"none",opacity:1,filter:"blur(0)"},{transform:`translateX(${-dir*40}%) scale(1.07,.95)`,opacity:.55,filter:"blur(3px)",offset:.4},{transform:`translateX(${-dir*105}%) scale(.96,1)`,opacity:0,filter:"blur(8px)"}],{duration:430,easing:"cubic-bezier(.4,0,.2,1)",fill:"forwards"}).onfinish=()=>g.remove();
+ body.animate([{transform:`translateX(${dir*105}%) scale(.94,1)`,opacity:0,filter:"blur(8px)"},{transform:`translateX(${dir*28}%) scale(1.09,.95)`,opacity:.8,filter:"blur(3px)",offset:.4},{transform:`translateX(${-dir*3}%) scale(.975,1.015)`,opacity:1,filter:"blur(0)",offset:.76},{transform:"none",opacity:1,filter:"blur(0)"}],{duration:640,easing:"cubic-bezier(.3,.7,.25,1)"})}
+$("#strip").onclick=e=>{const b=e.target.closest("[data-s]");if(b)pickDay(+b.dataset.s)};
 $("#body").addEventListener("click",e=>{const menu=$("#mmenu"),b=e.target.closest("#mmenu button");
  if(e.target.closest("#pick")){menu.hidden=!menu.hidden;return}
  if(!b){if(menu)menu.hidden=true;return}
@@ -1252,7 +1263,7 @@ document.addEventListener("click",e=>{const pic=e.target.closest(".scene");if(!p
  strip.addEventListener("pointerdown",e=>{const b=e.target.closest("[data-s]");if(b&&+b.dataset.s==sel){drag_={x:e.clientX,at:b.offsetLeft+(b.offsetWidth-44)/2,moved:false};try{strip.setPointerCapture(e.pointerId)}catch(x){}}});
  strip.addEventListener("pointermove",e=>{if(!drag_)return;const dx=e.clientX-drag_.x;if(Math.abs(dx)>5)drag_.moved=true;if(drag_.moved){$("#dthumb").classList.add("held");drag_.pos=drag_.at+dx;thumbTo(drag_.pos,false)}});
  for(const n of["pointerup","pointercancel"])strip.addEventListener(n,()=>{if(!drag_)return;const d=drag_;drag_=null;$("#dthumb").classList.remove("held");if(!d.moved)return;
-  const all=[...strip.querySelectorAll("[data-s]")],hit=all.reduce((a,b)=>Math.abs(b.offsetLeft-d.pos)<Math.abs(a.offsetLeft-d.pos)?b:a);$("#dthumb").style.transform=`translateX(${d.pos}px)`;sel=+hit.dataset.s;detail()})}
+  const all=[...strip.querySelectorAll("[data-s]")],hit=all.reduce((a,b)=>Math.abs(b.offsetLeft-d.pos)<Math.abs(a.offsetLeft-d.pos)?b:a);$("#dthumb").style.transform=`translateX(${d.pos}px)`;pickDay(+hit.dataset.s)})}
 /* ---------- the cards that had no page of their own ---------- */
 const PAGE={moon:"Moon",sun:"Sunrise and sunset",avg:"Averages",air:"Air quality"};
 function phaseAt(t){const m=moonPos(t),sm=rad*(357.5291+.98560028*m.d),sl=sm+rad*(1.9148*Math.sin(sm)+.02*Math.sin(2*sm))+rad*282.9372,el=((m.l-sl)%(2*Math.PI)+2*Math.PI)%(2*Math.PI);return{frac:el/(2*Math.PI),lit:(1-Math.cos(el)*Math.cos(m.b))/2}}
